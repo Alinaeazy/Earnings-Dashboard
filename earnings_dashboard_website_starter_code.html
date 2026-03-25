@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pro Earnings Dashboard</title>
+<style>
+body { font-family: Arial; background:#0f172a; color:#fff; margin:0; }
+.container { max-width:900px; margin:auto; padding:20px; }
+.card { background:#1e293b; padding:20px; border-radius:12px; margin-bottom:15px; }
+input, select { width:100%; padding:10px; border-radius:8px; border:none; margin-top:10px; }
+button { padding:10px; border:none; border-radius:8px; margin-top:10px; cursor:pointer; background:#22c55e; }
+.hidden { display:none; }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div id="loginCard" class="card">
+<h2>Admin Login</h2>
+<input type="password" id="adminPass" placeholder="Enter admin password">
+<button onclick="login()">Login</button>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="hidden">
+
+<div class="card">
+<h2>User: <span id="currentUser"></span></h2>
+<h2>Balance: $<span id="balance"></span></h2>
+</div>
+
+<div class="card">
+<h3>Users</h3>
+<select id="userSelect" onchange="switchUser()"></select>
+<input id="newUser" placeholder="New user">
+<button onclick="createUser()">Create</button>
+</div>
+
+<div class="card">
+<h3>Admin Control</h3>
+<input id="adminAmount" type="number" placeholder="Amount">
+<button onclick="adminAdd()">Add</button>
+<button onclick="adminDeduct()">Deduct</button>
+</div>
+
+<div class="card">
+<h3>Withdrawal Requests</h3>
+<ul id="requests"></ul>
+</div>
+
+<div class="card">
+<h3>User Actions</h3>
+<input id="earnAmount" type="number" placeholder="Earn">
+<button onclick="earn()">Add Earnings</button>
+<input id="withdrawAmount" type="number" placeholder="Withdraw">
+<button onclick="requestWithdraw()">Request Withdrawal</button>
+</div>
+
+<div class="card">
+<h3>History</h3>
+<ul id="history"></ul>
+</div>
+
+</div>
+
+</div>
+
+<script>
+let ADMIN_PASSWORD = "admin123";
+
+let users = JSON.parse(localStorage.getItem('users')) || {
+  "User1": { balance: 0, history: [], requests: [] }
+};
+
+let currentUser = Object.keys(users)[0];
+
+function save() {
+  localStorage.setItem('users', JSON.stringify(users));
+}
+
+function login() {
+  let pass = document.getElementById('adminPass').value;
+  if (pass === ADMIN_PASSWORD) {
+    document.getElementById('loginCard').classList.add('hidden');
+    document.getElementById('dashboard').classList.remove('hidden');
+    refreshUsers();
+    updateUI();
+  } else {
+    alert('Wrong password');
+  }
+}
+
+function refreshUsers() {
+  let select = document.getElementById('userSelect');
+  select.innerHTML = '';
+  Object.keys(users).forEach(u => {
+    let opt = document.createElement('option');
+    opt.value = u;
+    opt.innerText = u;
+    select.appendChild(opt);
+  });
+  select.value = currentUser;
+}
+
+function switchUser() {
+  currentUser = document.getElementById('userSelect').value;
+  updateUI();
+}
+
+function createUser() {
+  let name = document.getElementById('newUser').value;
+  if (!name || users[name]) return alert('Invalid');
+  users[name] = { balance:0, history:[], requests:[] };
+  save();
+  refreshUsers();
+}
+
+function adminAdd() {
+  let amt = parseFloat(document.getElementById('adminAmount').value);
+  users[currentUser].balance += amt;
+  users[currentUser].history.push('Admin added $'+amt);
+  save(); updateUI();
+}
+
+function adminDeduct() {
+  let amt = parseFloat(document.getElementById('adminAmount').value);
+  users[currentUser].balance -= amt;
+  users[currentUser].history.push('Admin deducted $'+amt);
+  save(); updateUI();
+}
+
+function earn() {
+  let amt = parseFloat(document.getElementById('earnAmount').value);
+  users[currentUser].balance += amt;
+  users[currentUser].history.push('Earned $'+amt);
+  save(); updateUI();
+}
+
+function requestWithdraw() {
+  let amt = parseFloat(document.getElementById('withdrawAmount').value);
+  if (amt > users[currentUser].balance) return alert('Insufficient');
+  users[currentUser].requests.push({ amount: amt, status:'pending' });
+  users[currentUser].history.push('Requested withdrawal $'+amt);
+  save(); updateUI();
+}
+
+function approve(index) {
+  let req = users[currentUser].requests[index];
+  if (req.status !== 'pending') return;
+  users[currentUser].balance -= req.amount;
+  req.status = 'approved';
+  users[currentUser].history.push('Approved withdrawal $'+req.amount);
+  save(); updateUI();
+}
+
+function updateUI() {
+  document.getElementById('currentUser').innerText = currentUser;
+  document.getElementById('balance').innerText = users[currentUser].balance.toFixed(2);
+
+  let h = document.getElementById('history');
+  h.innerHTML='';
+  users[currentUser].history.forEach(i=>{
+    let li=document.createElement('li'); li.innerText=i; h.appendChild(li);
+  });
+
+  let r = document.getElementById('requests');
+  r.innerHTML='';
+  users[currentUser].requests.forEach((req,i)=>{
+    let li=document.createElement('li');
+    li.innerText = `$${req.amount} - ${req.status}`;
+    if(req.status==='pending'){
+      let btn=document.createElement('button');
+      btn.innerText='Approve';
+      btn.onclick=()=>approve(i);
+      li.appendChild(btn);
+    }
+    r.appendChild(li);
+  });
+}
+</script>
+
+</body>
+</html>
